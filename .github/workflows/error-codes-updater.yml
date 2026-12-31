@@ -48,20 +48,28 @@ jobs:
           path: 'meshery'
           ref: 'master'
 
-      - name: Update and push docs
+      - name: Update docs error reference
         run: |
           echo '{ "errors_export": "" }' | jq --slurpfile export ./helpers/errorutil_errors_export.json '.errors_export = $export[0]' > ./meshery/docs/data/errorref/meshsync_errors_export.json
-          cd ./meshery
-          git config user.name l5io
-          git config user.email ci@meshery.io
-          # Stage before diffing: git diff ignores untracked files, and the export
-          # is untracked until it is first published, so a plain diff would report
-          # "no changes" and silently skip the commit.
-          git add ./docs/data/errorref/meshsync_errors_export.json
-          if git diff --cached --exit-code --quiet -- ./docs/data/errorref/meshsync_errors_export.json
-          then
-            echo "No changes to commit"
-            exit
-          fi
-          git commit -m "[Docs] Error Code Reference: Updated codes for MeshSync" --signoff
-          git push origin master
+
+      # meshery/meshery master only accepts changes through a pull request and
+      # the merge queue (GH013), so open or update a pull request instead of
+      # pushing to master.
+      - name: Open pull request in meshery/meshery
+        uses: peter-evans/create-pull-request@v8
+        with:
+          path: meshery
+          token: ${{ secrets.GH_ACCESS_TOKEN }}
+          base: master
+          branch: errorref/meshsync
+          delete-branch: true
+          add-paths: docs/data/errorref/meshsync_errors_export.json
+          author: l5io <ci@meshery.io>
+          committer: l5io <ci@meshery.io>
+          signoff: true
+          commit-message: "[Docs] Error Code Reference: Updated codes for MeshSync"
+          title: "[Docs] Error Code Reference: Updated codes for MeshSync"
+          body: |
+            Regenerated `docs/data/errorref/meshsync_errors_export.json` from meshery/meshsync@${{ github.sha }}.
+
+            [Workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
